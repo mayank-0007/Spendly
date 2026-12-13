@@ -1,8 +1,13 @@
 package com.spendly;
 
+import androidx.room.Entity;
+import androidx.room.PrimaryKey;
+import java.util.Calendar;
 import java.util.Date;
 
+@Entity(tableName = "recurring_bill")
 public class RecurringBill {
+    @PrimaryKey(autoGenerate = true)
     private int id;
     private String title;
     private long amountPaise;
@@ -11,16 +16,16 @@ public class RecurringBill {
     private long dueDate; // timestamp in milliseconds
     private int paymentMethod; // 0 = Cash, 1 = UPI, 2 = Debit Card, 3 = Credit Card, 4 = Bank Transfer
     private boolean isPaid;
-    private java.util.Date createdAt;
+    private Date createdAt;
 
     // Frequencies
-    public static final FREQUENCY_WEEKLY = 0;
-    public static final FREQUENCY_MONTHLY = 1;
-    public static final FREQUENCY_YEARLY = 2;
+    public static final int FREQUENCY_WEEKLY = 0;
+    public static final int FREQUENCY_MONTHLY = 1;
+    public static final int FREQUENCY_YEARLY = 2;
 
     // Types
-    public static final TYPE_BILL = 0;
-    public static final TYPE_SUBSCRIPTION = 1;
+    public static final int TYPE_BILL = 0;
+    public static final int TYPE_SUBSCRIPTION = 1;
 
     public RecurringBill() {
         this.id = 0;
@@ -29,7 +34,7 @@ public class RecurringBill {
         this.type = TYPE_BILL;
         this.frequency = FREQUENCY_MONTHLY;
         this.dueDate = new Date().getTime();
-        this.paymentMethod = PAYMENT_CASH;
+        this.paymentMethod = Transaction.PAYMENT_CASH;
         this.isPaid = false;
         this.createdAt = new Date();
     }
@@ -58,33 +63,51 @@ public class RecurringBill {
     public boolean isPaid() { return isPaid; }
     public void setPaid(boolean paid) { isPaid = paid; }
 
-    public java.util.Date getCreatedAt() { return createdAt; }
-    public void setCreatedAt(java.util.Date createdAt) { this.createdAt = createdAt; }
+    public Date getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }
 
     public static int getFrequencyLabelResId(int frequency) {
         switch (frequency) {
-            case 0: return android.R.string weekly;
-            case 1: return android.R.string monthly;
-            case 2: return android.R.string yearly;
-            default: return 0;
+            case FREQUENCY_WEEKLY: return R.string.frequency_weekly;
+            case FREQUENCY_MONTHLY: return R.string.frequency_monthly;
+            case FREQUENCY_YEARLY: return R.string.frequency_yearly;
+            default: return R.string.frequency_unknown;
         }
     }
 
     public String getFrequencyText() {
         switch (frequency) {
-            case 0: return "Weekly";
-            case 1: return "Monthly";
-            case 2: return "Yearly";
+            case FREQUENCY_WEEKLY: return "Weekly";
+            case FREQUENCY_MONTHLY: return "Monthly";
+            case FREQUENCY_YEARLY: return "Yearly";
             default: return "Unknown";
         }
     }
 
-    public String getAmountFormatted() {
-        if (amountPaise % 100 == 0) {
-            return "₹" + (amountPaise / 100);
-        } else {
-            return "₹" + String.format("%.2f", amountPaise / 100.0);
+    public String getTypeText() {
+        return type == TYPE_SUBSCRIPTION ? "Subscription" : "Bill";
+    }
+
+    public long getNextDueDateMillis() {
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(dueDate > 0 ? dueDate : System.currentTimeMillis());
+        switch (frequency) {
+            case FREQUENCY_WEEKLY:
+                cal.add(Calendar.WEEK_OF_YEAR, 1);
+                break;
+            case FREQUENCY_YEARLY:
+                cal.add(Calendar.YEAR, 1);
+                break;
+            case FREQUENCY_MONTHLY:
+            default:
+                cal.add(Calendar.MONTH, 1);
+                break;
         }
+        return cal.getTimeInMillis();
+    }
+
+    public String getAmountFormatted() {
+        return CurrencyUtils.formatPaise(amountPaise);
     }
 
     @Override

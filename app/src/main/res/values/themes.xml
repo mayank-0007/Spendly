@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.Spendly" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Spendly" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/spendly_sage_primary</item>
+        <item name="colorOnPrimary">@color/spendly_text_on_primary</item>
+        <item name="colorPrimaryContainer">@color/spendly_sage_light</item>
+        <item name="colorOnPrimaryContainer">@color/spendly_sage_dark</item>
+        <item name="colorSecondary">@color/spendly_sage_medium</item>
+        <item name="colorOnSecondary">@color/spendly_text_on_primary</item>
+        <item name="android:windowBackground">@color/spendly_cream_bg</item>
+        <item name="colorSurface">@color/spendly_surface</item>
+        <item name="colorOnSurface">@color/spendly_text_primary</item>
+        <item name="android:statusBarColor">@color/spendly_sage_dark</item>
+    </style>
 </resources>

@@ -1,19 +1,23 @@
 package com.spendly;
 
-import java.util.List;
 import androidx.room.Dao;
 import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
+import java.util.List;
 
+@Dao
 public interface SavingsGoalDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    void insert(SavingsGoal savingsGoal);
+    long insert(SavingsGoal savingsGoal);
 
     @Query("DELETE FROM savings_goal WHERE id = :id")
     void deleteById(int id);
 
-    @Query("SELECT * FROM savings_goal ORDER BY createdAt DESC")
+    @Query("DELETE FROM savings_goal")
+    void deleteAll();
+
+    @Query("SELECT * FROM savings_goal ORDER BY createdAt DESC, id DESC")
     List<SavingsGoal> getAllGoals();
 
     @Query("SELECT * FROM savings_goal WHERE id = :id")
@@ -22,12 +26,12 @@ public interface SavingsGoalDao {
     @Query("UPDATE savings_goal SET name = :name, target_amount_paise = :targetAmount, current_amount_paise = :currentAmount, deadline = :deadline, is_active = :isActive WHERE id = :id")
     void updateGoal(int id, String name, long targetAmount, long currentAmount, long deadline, boolean isActive);
 
-    @Query("SELECT * FROM savings_goal WHERE is_active = 1")
+    @Query("SELECT * FROM savings_goal WHERE is_active = 1 ORDER BY createdAt DESC")
     List<SavingsGoal> getActiveGoals();
 
-    @Query("SELECT SUM(current_amount_paise) FROM savings_goal WHERE is_active = 1")
-    Long getTotalCurrentAmount();
+    @Query("SELECT COALESCE(SUM(current_amount_paise), 0) FROM savings_goal WHERE is_active = 1")
+    long getTotalCurrentAmount();
 
-    @Query("SELECT SUM(target_amount_paise) FROM savings_goal WHERE is_active = 1")
-    Long getTotalTargetAmount();
+    @Query("SELECT COALESCE(SUM(target_amount_paise), 0) FROM savings_goal WHERE is_active = 1")
+    long getTotalTargetAmount();
 }

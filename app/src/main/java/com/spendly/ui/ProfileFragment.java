@@ -1,24 +1,23 @@
 package com.spendly.ui;
 
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.fragment.app.Fragment;
+import com.spendly.CurrencyUtils;
 import com.spendly.R;
 import com.spendly.Repository;
 import com.spendly.UserProfile;
-import com.spendly.Transaction;
-import java.text.DecimalFormat;
-import java.util.List;
 
 public class ProfileFragment extends Fragment {
 
@@ -35,14 +34,21 @@ public class ProfileFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_profile, container, false);
-
         repository = new Repository(requireContext());
         userProfile = repository.getUserProfile();
 
         initComponents(view);
         loadUserData();
-
         return view;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (repository != null) {
+            userProfile = repository.getUserProfile();
+            loadUserData();
+        }
     }
 
     private void initComponents(View view) {
@@ -53,31 +59,32 @@ public class ProfileFragment extends Fragment {
         tvCurrentSavings = view.findViewById(R.id.tvCurrentSavings);
 
         Button btnSaveProfile = view.findViewById(R.id.btnSaveProfile);
-        btnSaveProfile.setOnClickListener(v -> saveProfile());
-
+        Button btnViewAlerts = view.findViewById(R.id.btnViewAlerts);
+        Button btnAboutSpendly = view.findViewById(R.id.btnAboutSpendly);
         Button btnResetData = view.findViewById(R.id.btnResetData);
-        btnResetData.setOnClickListener(v -> resetData());
+
+        btnSaveProfile.setOnClickListener(v -> saveProfile());
+        btnViewAlerts.setOnClickListener(v ->
+                AlertsDialogHelper.showAlertsDialog(requireContext(), repository, null));
+        btnAboutSpendly.setOnClickListener(v -> showAboutDialog());
+        btnResetData.setOnClickListener(v -> confirmResetData());
     }
 
     private void loadUserData() {
         if (userProfile != null) {
             etName.setText(userProfile.getName());
-            etMonthlyIncome.setText(String.format("%.2f", userProfile.getMonthlyIncome()));
-            // Set theme radio button
+            etMonthlyIncome.setText(CurrencyUtils.formatPaiseForInput(userProfile.getMonthlyIncomePaise()));
             int themePref = userProfile.getThemePreference();
-            switch (themePref) {
-                case 1:
-                    rgTheme.check(R.id.rbThemeDark);
-                    break;
-                case 2:
-                    rgTheme.check(R.id.rbThemeLight);
-                    break;
-                default:
-                    rgTheme.check(R.id.rbThemeDefault);
-                    break;
+            if (themePref == 1) {
+                rgTheme.check(R.id.rbThemeDark);
+            } else if (themePref == 2) {
+                rgTheme.check(R.id.rbThemeLight);
+            } else {
+                rgTheme.check(R.id.rbThemeDefault);
             }
             tvCurrentIncome.setText(repository.formatCurrency(userProfile.getMonthlyIncomePaise()));
         }
+        tvCurrentSavings.setText(repository.formatCurrency(repository.calculateMonthlySavings()));
     }
 
     private void saveProfile() {
@@ -89,13 +96,14 @@ public class ProfileFragment extends Fragment {
             return;
         }
 
-        long monthlyIncomePaise;
-        try {
-            double income = Double.parseDouble(incomeStr);
-            monthlyIncomePaise = (long) (income * 100);
-        } catch (NumberFormatException e) {
-            etMonthlyIncome.setError("Invalid income amount");
-            return;
+        long monthlyIncomePaise = 0;
+        if (!incomeStr.isEmpty()) {
+            try {
+                monthlyIncomePaise = CurrencyUtils.parseRupeesToPaise(incomeStr);
+            } catch (NumberFormatException e) {
+                etMonthlyIncome.setError("Invalid income amount");
+                return;
+            }
         }
 
         int themePreference = 0;
@@ -106,33 +114,50 @@ public class ProfileFragment extends Fragment {
             themePreference = 2;
         }
 
-        // Update user profile
+        if (userProfile == null) {
+            userProfile = new UserProfile();
+        }
         userProfile.setName(name);
         userProfile.setMonthlyIncomePaise(monthlyIncomePaise);
         userProfile.setThemePreference(themePreference);
 
         repository.saveUserProfile(userProfile);
-
-        // Update UI
         tvCurrentIncome.setText(repository.formatCurrency(monthlyIncomePaise));
 
-        Toast.makeText(requireContext(), "Profile saved successfully", Toast.LENGTH_SHORT).show();
+        if (themePreference == 1) {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+        } else if (themePreference == 2) {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+        } else {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+        }
+
+        Toast.makeText(requireContext(), "Profile saved", Toast.LENGTH_SHORT).show();
     }
 
-    private void resetData() {
-        // Reset all data - this is a destructive operation
-        // In a real app, this would show a confirmation dialog
-        repository.getDatabase().destroyInstance();
-        // Recreate database
-        SpendlyDatabase db = SpendlyDatabase.getInstance(requireContext());
-        
-        // Reset user profile
-        UserProfile defaultProfile = new UserProfile();
-        defaultProfile.setName("User");
-        defaultProfile.setMonthlyIncomePaise(0);
-        defaultProfile.setThemePreference(0);
-        repository.saveUserProfile(defaultProfile);
+    private void showAboutDialog() {
+        new AlertDialog.Builder(requireContext())
+                .setTitle("About Spendly")
+                .setMessage("Spendly — Smart Expense Tracker (v1.0)\n\n"
+                        + "• Offline-first personal finance manager\n"
+                        + "• Indian Rupee (₹) precision-safe paise accounting\n"
+                        + "• Room SQLite local persistence\n"
+                        + "• Budgets, Savings Goals, Recurring Bills & Insights")
+                .setPositiveButton("OK", null)
+                .show();
+    }
 
-        Toast.makeText(requireContext(), "Data reset completed", Toast.LENGTH_SHORT).show();
+    private void confirmResetData() {
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Reset All Data")
+                .setMessage("This will permanently delete all transactions, budgets, savings goals, bills, and alerts. Continue?")
+                .setPositiveButton("Reset", (d, w) -> {
+                    repository.resetAllData();
+                    userProfile = repository.getUserProfile();
+                    loadUserData();
+                    Toast.makeText(requireContext(), "All data has been reset", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 }

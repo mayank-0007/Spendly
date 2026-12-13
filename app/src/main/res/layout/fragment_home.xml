@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
-    android:background="@android:color/background_light">
+    android:background="@color/spendly_cream_bg">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -11,137 +12,391 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <!-- Income/Expenses Summary Row -->
+        <!-- Header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:spacing="16dp"
-            android:paddingBottom="8dp">
+            android:gravity="center_vertical"
+            android:layout_marginBottom="16dp">
 
-            <com.google.android.material.card.MaterialCardView
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@android:color/white"
-                android:elevation="2dp"
-                android:padding="12dp">
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/tvTotalIncome"
+                    android:id="@+id/tvGreeting"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="₹0.00"
-                    android:textSize="18sp"
-                    android:textColor="@android:color/primary_text_dark" />
-            </com.google.android.material.card.MaterialCardView>
+                    android:text="Hello, User"
+                    android:textSize="22sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/spendly_text_primary" />
 
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="0dp"
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Your Spendly financial overview"
+                    android:textSize="13sp"
+                    android:textColor="@color/spendly_text_secondary" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAlerts"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@android:color/white"
-                android:elevation="2dp"
-                android:padding="12dp">
-
-                <TextView
-                    android:id="@+id/tvTotalExpenses"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="₹0.00"
-                    android:textSize="18sp"
-                    android:textColor="@android:color/primary_text_dark" />
-            </com.google.android.material.card.MaterialCardView>
+                android:text="Alerts (0)"
+                android:textSize="12sp"
+                app:backgroundTint="@color/spendly_sage_light"
+                android:textColor="@color/spendly_sage_dark" />
         </LinearLayout>
 
-        <!-- Available Balance -->
+        <!-- Available Balance Hero Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@android:color/white"
-            android:elevation="2dp"
-            android:padding="12dp">
+            android:layout_marginBottom="12dp"
+            app:cardBackgroundColor="@color/spendly_sage_primary"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="3dp"
+            app:strokeWidth="0dp">
 
-            <TextView
-                android:id="@+id/tvAvailableBalance"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="₹0.00"
-                android:textSize="16sp"
-                android:textColor="@android:color/secondary_text_dark" />
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Available Balance"
+                    android:textSize="13sp"
+                    android:textColor="@color/spendly_sage_light" />
+
+                <TextView
+                    android:id="@+id/tvAvailableBalance"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="₹0"
+                    android:textSize="28sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/spendly_text_on_primary" />
+
+                <TextView
+                    android:id="@+id/tvDailyLimit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Daily safe limit: Set a monthly budget"
+                    android:textSize="12sp"
+                    android:textColor="@color/spendly_sage_light" />
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <!-- Income / Expenses Summary Row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                app:cardBackgroundColor="@color/spendly_surface"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="2dp"
+                app:strokeColor="@color/spendly_border"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Total Income"
+                        android:textSize="12sp"
+                        android:textColor="@color/spendly_text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvTotalIncome"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="₹0"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/spendly_income" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                app:cardBackgroundColor="@color/spendly_surface"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="2dp"
+                app:strokeColor="@color/spendly_border"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Total Expenses"
+                        android:textSize="12sp"
+                        android:textColor="@color/spendly_text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvTotalExpenses"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="₹0"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/spendly_expense" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <!-- Monthly Spending / Today's Spending Row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                app:cardBackgroundColor="@color/spendly_surface"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="2dp"
+                app:strokeColor="@color/spendly_border"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="This Month"
+                        android:textSize="12sp"
+                        android:textColor="@color/spendly_text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvMonthlySpending"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="₹0"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/spendly_text_primary" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                app:cardBackgroundColor="@color/spendly_surface"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="2dp"
+                app:strokeColor="@color/spendly_border"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Today's Spending"
+                        android:textSize="12sp"
+                        android:textColor="@color/spendly_text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvTodaySpending"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="₹0"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/spendly_text_primary" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
 
         <!-- Remaining Budget -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@android:color/white"
-            android:elevation="2dp"
-            android:padding="12dp">
+            android:layout_marginBottom="12dp"
+            app:cardBackgroundColor="@color/spendly_surface"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="2dp"
+            app:strokeColor="@color/spendly_border"
+            app:strokeWidth="1dp">
 
-            <TextView
-                android:id="@+id/tvRemainingBudget"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="₹0.00 remaining"
-                android:textSize="16sp"
-                android:textColor="@android:color/secondary_text_dark" />
-        </com.google.android.material.card.MaterialCardView>
+                android:orientation="vertical"
+                android:padding="14dp">
 
-        <!-- Today's Spending -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@android:color/white"
-            android:elevation="2dp"
-            android:padding="12dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Monthly Budget Status"
+                    android:textSize="12sp"
+                    android:textColor="@color/spendly_text_secondary" />
 
-            <TextView
-                android:id="@+id/tvTodaySpending"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="₹0.00"
-                android:textSize="16sp"
-                android:textColor="@android:color/secondary_text_dark" />
+                <TextView
+                    android:id="@+id/tvRemainingBudget"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="No monthly budget set"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/spendly_text_primary" />
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <!-- Savings Overview -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@android:color/white"
-            android:elevation="2dp"
-            android:padding="12dp">
+            android:layout_marginBottom="12dp"
+            app:cardBackgroundColor="@color/spendly_surface"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="2dp"
+            app:strokeColor="@color/spendly_border"
+            app:strokeWidth="1dp">
 
-            <TextView
-                android:id="@+id/tvSavingsOverview"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="No savings goals"
-                android:textSize="16sp"
-                android:textColor="@android:color/secondary_text_dark" />
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Savings Goals"
+                    android:textSize="12sp"
+                    android:textColor="@color/spendly_text_secondary" />
+
+                <TextView
+                    android:id="@+id/tvSavingsOverview"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="No savings goals"
+                    android:textSize="15sp"
+                    android:textColor="@color/spendly_text_primary" />
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <!-- Upcoming Bills -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@android:color/white"
-            android:elevation="2dp"
-            android:padding="12dp">
+            android:layout_marginBottom="12dp"
+            app:cardBackgroundColor="@color/spendly_surface"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="2dp"
+            app:strokeColor="@color/spendly_border"
+            app:strokeWidth="1dp">
 
-            <TextView
-                android:id="@+id/tvUpcomingBills"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="No upcoming bills"
-                android:textSize="16sp"
-                android:textColor="@android:color/secondary_text_dark" />
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Upcoming Bills &amp; Subscriptions"
+                    android:textSize="12sp"
+                    android:textColor="@color/spendly_text_secondary" />
+
+                <TextView
+                    android:id="@+id/tvUpcomingBills"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="No upcoming bills"
+                    android:textSize="14sp"
+                    android:textColor="@color/spendly_text_primary" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Recent Transactions -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:cardBackgroundColor="@color/spendly_surface"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="2dp"
+            app:strokeColor="@color/spendly_border"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Recent Transactions"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/spendly_text_primary" />
+
+                <TextView
+                    android:id="@+id/tvRecentTransactions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="No transactions yet"
+                    android:textSize="14sp"
+                    android:textColor="@color/spendly_text_secondary" />
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
     </LinearLayout>

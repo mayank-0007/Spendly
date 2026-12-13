@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">Spendly</string>
+    <string name="frequency_weekly">Weekly</string>
+    <string name="frequency_monthly">Monthly</string>
+    <string name="frequency_yearly">Yearly</string>
+    <string name="frequency_unknown">Unknown</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_transactions">Transactions</string>
+    <string name="nav_budget">Plan</string>
+    <string name="nav_insights">Insights</string>
+    <string name="nav_profile">Profile</string>
 </resources>

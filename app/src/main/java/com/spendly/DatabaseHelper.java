@@ -1,14 +1,12 @@
 package com.spendly;
 
-import java.util.List;
-import androidx.room.Room;
+import android.content.Context;
 
 public class DatabaseHelper {
     private static SpendlyDatabase database;
 
     public static void init(Context context) {
-        database = Room.databaseBuilder(context.getApplicationContext(),
-                SpendlyDatabase.class, "spendly-db").build();
+        database = SpendlyDatabase.getInstance(context);
     }
 
     public static SpendlyDatabase getDatabase() {

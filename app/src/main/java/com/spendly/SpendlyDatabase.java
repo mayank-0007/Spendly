@@ -1,11 +1,12 @@
 package com.spendly;
 
 import android.content.Context;
+import androidx.annotation.NonNull;
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
-import java.lang.annotation.Annotation;
-import java.lang.reflect.InvocationTargetException;
+import androidx.room.TypeConverters;
+import androidx.sqlite.db.SupportSQLiteDatabase;
 
 @Database(entities = {
         UserProfile.class,
@@ -16,10 +17,11 @@ import java.lang.reflect.InvocationTargetException;
         SavingsContribution.class,
         RecurringBill.class,
         NotificationHistory.class
-}, version = 14, exportSchema = false)
+}, version = 15, exportSchema = false)
+@TypeConverters({DateConverter.class})
 public abstract class SpendlyDatabase extends RoomDatabase {
 
-    private static SpendlyDatabase INSTANCE;
+    private static volatile SpendlyDatabase INSTANCE;
 
     public abstract UserProfileDao userProfileDao();
     public abstract TransactionDao transactionDao();
@@ -35,7 +37,17 @@ public abstract class SpendlyDatabase extends RoomDatabase {
             synchronized (SpendlyDatabase.class) {
                 if (INSTANCE == null) {
                     INSTANCE = Room.databaseBuilder(context.getApplicationContext(),
-                            SpendlyDatabase.class, "spendly-db").fallbackToDestructiveMigration().build();
+                            SpendlyDatabase.class, "spendly-db")
+                            .allowMainThreadQueries()
+                            .fallbackToDestructiveMigration()
+                            .addCallback(new Callback() {
+                                @Override
+                                public void onCreate(@NonNull SupportSQLiteDatabase db) {
+                                    super.onCreate(db);
+                                    // Default categories and profile are ensured lazily by Repository
+                                }
+                            })
+                            .build();
                 }
             }
         }
@@ -43,6 +55,9 @@ public abstract class SpendlyDatabase extends RoomDatabase {
     }
 
     public static void destroyInstance() {
+        if (INSTANCE != null && INSTANCE.isOpen()) {
+            INSTANCE.close();
+        }
         INSTANCE = null;
     }
 }

@@ -1,19 +1,27 @@
 package com.spendly;
 
-import java.util.List;
 import androidx.room.Dao;
 import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
+import androidx.room.Update;
+import java.util.List;
 
+@Dao
 public interface RecurringBillDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    void insert(RecurringBill recurringBill);
+    long insert(RecurringBill recurringBill);
+
+    @Update
+    void update(RecurringBill recurringBill);
 
     @Query("DELETE FROM recurring_bill WHERE id = :id")
     void deleteById(int id);
 
-    @Query("SELECT * FROM recurring_bill ORDER BY dueDate ASC")
+    @Query("DELETE FROM recurring_bill")
+    void deleteAll();
+
+    @Query("SELECT * FROM recurring_bill ORDER BY isPaid ASC, dueDate ASC")
     List<RecurringBill> getAllBills();
 
     @Query("SELECT * FROM recurring_bill WHERE isPaid = 0 ORDER BY dueDate ASC")

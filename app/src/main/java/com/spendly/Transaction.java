@@ -1,8 +1,12 @@
 package com.spendly;
 
+import androidx.room.Entity;
+import androidx.room.PrimaryKey;
 import java.util.Date;
 
+@Entity(tableName = "transactions")
 public class Transaction {
+    @PrimaryKey(autoGenerate = true)
     private int id;
     private String title;
     private long amountPaise; // stored in paise for precision
@@ -11,7 +15,7 @@ public class Transaction {
     private long date; // timestamp in milliseconds
     private int paymentMethod; // 0 = Cash, 1 = UPI, 2 = Debit Card, 3 = Credit Card, 4 = Bank Transfer
     private String notes;
-    private java.util.Date createdAt;
+    private Date createdAt;
 
     // Transaction types
     public static final int TYPE_INCOME = 0;
@@ -60,23 +64,33 @@ public class Transaction {
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
 
-    public java.util.Date getCreatedAt() { return createdAt; }
-    public void setCreatedAt(java.util.Date createdAt) { this.createdAt = createdAt; }
+    public Date getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }
 
     public String getAmountFormatted() {
-        long absAmount = Math.abs(amountPaise);
-        if (absAmount % 100 == 0) {
-            return "₹" + (amountPaise / 100);
-        } else {
-            return "₹" + String.format("%.2f", amountPaise / 100.0);
-        }
+        return CurrencyUtils.formatPaise(amountPaise);
     }
 
     public String getAmountWithSignFormatted() {
         if (type == TYPE_INCOME) {
-            return "+ " + getAmountFormatted();
+            return "+ " + CurrencyUtils.formatPaise(Math.abs(amountPaise));
         } else {
-            return "- " + getAmountFormatted();
+            return "- " + CurrencyUtils.formatPaise(Math.abs(amountPaise));
+        }
+    }
+
+    public String getPaymentMethodLabel() {
+        return getPaymentMethodLabel(paymentMethod);
+    }
+
+    public static String getPaymentMethodLabel(int method) {
+        switch (method) {
+            case PAYMENT_CASH: return "Cash";
+            case PAYMENT_UPI: return "UPI";
+            case PAYMENT_DEBIT_CARD: return "Debit Card";
+            case PAYMENT_CREDIT_CARD: return "Credit Card";
+            case PAYMENT_BANK_TRANSFER: return "Bank Transfer";
+            default: return "Cash";
         }
     }
 

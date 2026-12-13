@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sage Green & Warm Cream Design System -->
+    <color name="spendly_cream_bg">#F6F3EC</color>
+    <color name="spendly_surface">#FFFFFF</color>
+    <color name="spendly_surface_alt">#EDE9DF</color>
+    <color name="spendly_border">#E2DDD1</color>
+
+    <color name="spendly_sage_primary">#4A6B53</color>
+    <color name="spendly_sage_dark">#35503D</color>
+    <color name="spendly_sage_medium">#6B8E76</color>
+    <color name="spendly_sage_light">#DCE6DF</color>
+
+    <color name="spendly_text_primary">#1F2A22</color>
+    <color name="spendly_text_secondary">#5D6860</color>
+    <color name="spendly_text_on_primary">#FFFFFF</color>
+
+    <color name="spendly_income">#2E7D5B</color>
+    <color name="spendly_expense">#C65D4F</color>
+    <color name="spendly_warning">#C98A3A</color>
+    <color name="spendly_info">#4D728A</color>
+</resources>

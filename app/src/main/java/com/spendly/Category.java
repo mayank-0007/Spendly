@@ -1,9 +1,15 @@
 package com.spendly;
 
+import androidx.room.Entity;
+import androidx.room.Ignore;
+import androidx.room.PrimaryKey;
+
+@Entity(tableName = "category")
 public class Category {
+    @PrimaryKey(autoGenerate = true)
     private int id;
     private String name;
-    private int resId; // resource drawable id for the category icon/color
+    private int resId; // resource drawable or color id for the category
     private String type; // "income" or "expense"
 
     public Category() {
@@ -11,6 +17,14 @@ public class Category {
         this.name = "General";
         this.resId = 0;
         this.type = "expense";
+    }
+
+    @Ignore
+    public Category(String name, int resId, String type) {
+        this.id = 0;
+        this.name = name;
+        this.resId = resId;
+        this.type = type;
     }
 
     public int getId() { return id; }

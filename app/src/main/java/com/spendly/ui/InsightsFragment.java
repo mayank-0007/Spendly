@@ -4,261 +4,234 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import com.spendly.R;
+import com.spendly.RecurringBill;
 import com.spendly.Repository;
 import com.spendly.Transaction;
-import com.spendly.Category;
-import com.spendly.SavingsGoal;
-import com.spendly.RecurringBill;
-import java.util.*;
-import java.text.DecimalFormat;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class InsightsFragment extends Fragment {
 
     private Repository repository;
-    private List<Transaction> allTransactions;
-    private List<Category> allCategories;
-    private List<SavingsGoal> allGoals;
-    private List<RecurringBill> unpaidBills;
+    private View rootView;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.fragment_insights, container, false);
-
+        rootView = inflater.inflate(R.layout.fragment_insights, container, false);
         repository = new Repository(requireContext());
-
-        // Load data
-        allTransactions = repository.getAllTransactions();
-        allCategories = repository.getAllCategories();
-        allGoals = repository.getAllGoals();
-        unpaidBills = repository.getUnpaidBills();
-
-        // Set up insights UI
-        setupInsightsViews(view);
-
-        return view;
+        refreshInsights();
+        return rootView;
     }
 
-    private void setupInsightsViews(View view) {
-        // Income vs Expense summary
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (repository != null && rootView != null) {
+            refreshInsights();
+        }
+    }
+
+    private void refreshInsights() {
         long totalIncome = repository.getTotalIncome();
         long totalExpenses = repository.getTotalExpenses();
         long savings = totalIncome - totalExpenses;
 
-        TextView tvTotalIncome = view.findViewById(R.id.tvTotalIncome);
-        TextView tvTotalExpenses = view.findViewById(R.id.tvTotalExpenses);
-        TextView tvSavings = view.findViewById(R.id.tvSavings);
+        TextView tvTotalIncome = rootView.findViewById(R.id.tvTotalIncome);
+        TextView tvTotalExpenses = rootView.findViewById(R.id.tvTotalExpenses);
+        TextView tvSavings = rootView.findViewById(R.id.tvSavings);
+        TextView tvMonthEstimate = rootView.findViewById(R.id.tvMonthEstimate);
 
-        if (tvTotalIncome != null) tvTotalIncome.setText(repository.formatCurrency(totalIncome));
-        if (tvTotalExpenses != null) tvTotalExpenses.setText(repository.formatCurrency(totalExpenses));
-        if (tvSavings != null) tvSavings.setText(repository.formatCurrency(savings));
+        tvTotalIncome.setText(repository.formatCurrency(totalIncome));
+        tvTotalExpenses.setText(repository.formatCurrency(totalExpenses));
+        tvSavings.setText("Net Savings: " + repository.formatCurrency(savings));
+        tvSavings.setTextColor(ContextCompat.getColor(requireContext(),
+                savings >= 0 ? R.color.spendly_income : R.color.spendly_expense));
 
-        // Category-wise expense breakdown
-        setupCategoryBreakdown(view);
+        long estimate = repository.estimateEndOfMonthExpense();
+        tvMonthEstimate.setText("Estimated month-end spend: " + repository.formatCurrency(estimate));
 
-        // Monthly comparison
-        setupMonthlyComparison(view);
+        SpendlyBarChartView chartOverview = rootView.findViewById(R.id.chartOverview);
+        List<SpendlyBarChartView.BarEntry> overviewEntries = new ArrayList<>();
+        overviewEntries.add(new SpendlyBarChartView.BarEntry("Income", totalIncome, R.color.spendly_income));
+        overviewEntries.add(new SpendlyBarChartView.BarEntry("Expenses", totalExpenses, R.color.spendly_expense));
+        overviewEntries.add(new SpendlyBarChartView.BarEntry("Savings", Math.max(0L, savings), R.color.spendly_sage_primary));
+        chartOverview.setData(overviewEntries);
 
-        // Weekly spending trend
-        setupWeeklyTrend(view);
-
-        // Highest expense categories
-        setupHighestCategories(view);
-
-        // Savings trend
-        setupSavingsTrend(view);
-
-        // Upcoming bills
-        setupUpcomingBills(view);
+        setupMonthlyComparison();
+        setupWeeklyTrend();
+        setupCategoryBreakdown();
+        setupSavingsTrend();
+        setupUpcomingBills();
     }
 
-    private void setupCategoryBreakdown(View view) {
-        // Get category spending analysis
-        java.util.Map<String, Long> categorySpending = repository.getCategorySpendingAnalysis(
-                getCurrentMonthStart(), getCurrentMonthEnd());
+    private void setupMonthlyComparison() {
+        long currentMonthStart = repository.getCurrentMonthStart();
+        long currentMonthEnd = repository.getCurrentMonthEnd();
 
-        // Simple text representation
-        TextView tvCategoryBreakdown = view.findViewById(R.id.tvCategoryBreakdown);
-        if (tvCategoryBreakdown != null) {
-            if (categorySpending.isEmpty()) {
-                tvCategoryBreakdown.setText("No expense data available");
-            } else {
-                StringBuilder sb = new StringBuilder();
-                for (Map.Entry<String, Long> entry : categorySpending.entrySet()) {
-                    sb.append(entry.getKey())
-                      .append(": ")
-                      .append(repository.formatCurrency(entry.getValue()))
-                      .append("\n");
-                }
-                tvCategoryBreakdown.setText(sb.toString());
-            }
-        }
-    }
-
-    private long getCurrentMonthStart() {
-        java.util.Calendar cal = java.util.Calendar.getInstance();
-        cal.set(java.util.Calendar.DAY_OF_MONTH, 1);
-        cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
-        cal.set(java.util.Calendar.MINUTE, 0);
-        cal.set(java.util.Calendar.SECOND, 0);
-        cal.set(java.util.Calendar.MILLISECOND, 0);
-        return cal.getTimeInMillis();
-    }
-
-    private long getCurrentMonthEnd() {
-        java.util.Calendar cal = java.util.Calendar.getInstance();
-        cal.set(java.util.Calendar.DAY_OF_MONTH, cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH));
-        cal.set(java.util.Calendar.HOUR_OF_DAY, 23);
-        cal.set(java.util.Calendar.MINUTE, 59);
-        cal.set(java.util.Calendar.SECOND, 59);
-        cal.set(java.util.Calendar.MILLISECOND, 999);
-        return cal.getTimeInMillis();
-    }
-
-    private void setupMonthlyComparison(View view) {
-        long currentMonthStart = getCurrentMonthStart();
-        long currentMonthEnd = getCurrentMonthEnd();
-
-        // Get current month spending
         long currentSpending = 0;
-        List<Transaction> currentTransactions = repository.getTransactionsInRange(currentMonthStart, currentMonthEnd);
-        for (Transaction t : currentTransactions) {
+        for (Transaction t : repository.getTransactionsInRange(currentMonthStart, currentMonthEnd)) {
             if (t.getType() == Transaction.TYPE_EXPENSE) {
                 currentSpending += Math.abs(t.getAmountPaise());
             }
         }
 
-        // Get previous month spending
-        java.util.Calendar cal = java.util.Calendar.getInstance();
+        Calendar cal = Calendar.getInstance();
         cal.setTimeInMillis(currentMonthStart);
-        cal.add(java.util.Calendar.MONTH, -1);
+        cal.add(Calendar.MONTH, -1);
         long prevMonthStart = cal.getTimeInMillis();
-        cal.setTimeInMillis(currentMonthEnd);
-        cal.add(java.util.Calendar.MONTH, -1);
-        long prevMonthEnd = cal.getTimeInMillis();
+        long prevMonthEnd = currentMonthStart - 1;
 
         long prevSpending = 0;
-        List<Transaction> prevTransactions = repository.getTransactionsInRange(prevMonthStart, prevMonthEnd);
-        for (Transaction t : prevTransactions) {
+        for (Transaction t : repository.getTransactionsInRange(prevMonthStart, prevMonthEnd)) {
             if (t.getType() == Transaction.TYPE_EXPENSE) {
                 prevSpending += Math.abs(t.getAmountPaise());
             }
         }
 
-        TextView tvMonthlyComparison = view.findViewById(R.id.tvMonthlyComparison);
-        if (tvMonthlyComparison != null) {
-            if (prevSpending == 0) {
-                tvMonthlyComparison.setText("Previous month: No spending data");
-            } else {
-                double change = ((double) currentSpending - prevSpending) / prevSpending * 100;
-                String direction = change >= 0 ? "increase" : "decrease";
-                tvMonthlyComparison.setText(
-                        String.format("This month: ₹%.0f (%.1f%% %s from last month)",
-                                currentSpending / 100.0, Math.abs(change), direction));
-            }
+        TextView tvMonthlyComparison = rootView.findViewById(R.id.tvMonthlyComparison);
+        if (prevSpending == 0) {
+            tvMonthlyComparison.setText("This month: " + repository.formatCurrency(currentSpending)
+                    + " (no prior month data)");
+        } else {
+            double change = ((double) currentSpending - prevSpending) / prevSpending * 100.0;
+            String direction = change >= 0 ? "increase" : "decrease";
+            tvMonthlyComparison.setText(String.format(Locale.getDefault(),
+                    "This month: %s (%.1f%% %s vs last month)",
+                    repository.formatCurrency(currentSpending), Math.abs(change), direction));
         }
     }
 
-    private void setupWeeklyTrend(View view) {
-        // Get last 7 days of spending
-        java.util.Calendar cal = java.util.Calendar.getInstance();
+    private void setupWeeklyTrend() {
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.HOUR_OF_DAY, 23);
+        cal.set(Calendar.MINUTE, 59);
+        cal.set(Calendar.SECOND, 59);
+        cal.set(Calendar.MILLISECOND, 999);
         long endDate = cal.getTimeInMillis();
-        cal.add(java.util.Calendar.DAY_OF_MONTH, -6);
+
+        cal.add(Calendar.DAY_OF_MONTH, -6);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
         long startDate = cal.getTimeInMillis();
 
         List<Transaction> weeklyTransactions = repository.getTransactionsInRange(startDate, endDate);
+        long[] dayTotals = new long[7];
+        String[] dayLabels = new String[7];
+        SimpleDateFormat dayFmt = new SimpleDateFormat("EEE", Locale.getDefault());
 
-        // Group by day
-        java.util.Map<Long, Long> dailySpending = new java.util.HashMap<>();
+        for (int i = 0; i < 7; i++) {
+            Calendar dayCal = Calendar.getInstance();
+            dayCal.setTimeInMillis(startDate);
+            dayCal.add(Calendar.DAY_OF_MONTH, i);
+            dayLabels[i] = dayFmt.format(dayCal.getTime());
+        }
+
+        long totalWeekly = 0;
         for (Transaction t : weeklyTransactions) {
-            if (t.getType() == Transaction.TYPE_EXPENSE) {
-                long dayKey = t.getDate() / (24 * 60 * 60 * 1000);
-                dailySpending.put(dayKey, dailySpending.getOrDefault(dayKey, 0L) + Math.abs(t.getAmountPaise()));
+            if (t.getType() == Transaction.TYPE_EXPENSE && t.getDate() >= startDate) {
+                int dayIndex = (int) ((t.getDate() - startDate) / (24L * 60 * 60 * 1000));
+                if (dayIndex >= 0 && dayIndex < 7) {
+                    long amt = Math.abs(t.getAmountPaise());
+                    dayTotals[dayIndex] += amt;
+                    totalWeekly += amt;
+                }
             }
         }
 
-        // Display weekly trend
-        TextView tvWeeklyTrend = view.findViewById(R.id.tvWeeklyTrend);
-        if (tvWeeklyTrend != null) {
-            if (weeklyTransactions.isEmpty()) {
-                tvWeeklyTrend.setText("No weekly transaction data");
-            } else {
-                long totalWeekly = 0;
-                for (Long amount : dailySpending.values()) {
-                    totalWeekly += amount;
-                }
-                tvWeeklyTrend.setText(
-                        "Weekly spending: ₹" + String.format("%.2f", totalWeekly / 100.0));
-            }
+        TextView tvWeeklyTrend = rootView.findViewById(R.id.tvWeeklyTrend);
+        tvWeeklyTrend.setText("Last 7 Days Spending (" + repository.formatCurrency(totalWeekly) + ")");
+
+        SpendlyBarChartView chartWeekly = rootView.findViewById(R.id.chartWeekly);
+        List<SpendlyBarChartView.BarEntry> weeklyEntries = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            weeklyEntries.add(new SpendlyBarChartView.BarEntry(dayLabels[i], dayTotals[i], R.color.spendly_sage_medium));
         }
+        chartWeekly.setData(weeklyEntries);
     }
 
-    private void setupHighestCategories(View view) {
-        java.util.Map<String, Long> categorySpending = repository.getCategorySpendingAnalysis(
-                getCurrentMonthStart(), getCurrentMonthEnd());
+    private void setupCategoryBreakdown() {
+        Map<String, Long> categorySpending = repository.getCategorySpendingAnalysis(
+                repository.getCurrentMonthStart(), repository.getCurrentMonthEnd());
 
-        TextView tvHighestCategories = view.findViewById(R.id.tvHighestCategories);
-        if (tvHighestCategories != null) {
-            if (categorySpending.isEmpty()) {
-                tvHighestCategories.setText("No category data available");
-            } else {
-                // Sort by spending
-                List<Map.Entry<String, Long>> sorted = new java.util.ArrayList<>(categorySpending.entrySet());
-                sorted.sort((e1, e2) -> Long.compare(e2.getValue(), e1.getValue()));
+        TextView tvCategoryBreakdown = rootView.findViewById(R.id.tvCategoryBreakdown);
+        TextView tvHighestCategories = rootView.findViewById(R.id.tvHighestCategories);
+        SpendlyBarChartView chartCategory = rootView.findViewById(R.id.chartCategory);
 
-                StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < Math.min(sorted.size(), 3); i++) {
-                    Map.Entry<String, Long> entry = sorted.get(i);
-                    sb.append(entry.getKey())
-                      .append(": ")
-                      .append(repository.formatCurrency(entry.getValue()))
-                      .append("\n");
-                }
-                tvHighestCategories.setText(sb.toString());
+        if (categorySpending.isEmpty()) {
+            tvCategoryBreakdown.setText("No expense data available for this month.");
+            tvHighestCategories.setText("Top Categories: No data yet.");
+            chartCategory.setData(new ArrayList<>());
+            return;
+        }
+
+        List<Map.Entry<String, Long>> sorted = new ArrayList<>(categorySpending.entrySet());
+        sorted.sort((e1, e2) -> Long.compare(e2.getValue(), e1.getValue()));
+
+        List<SpendlyBarChartView.BarEntry> chartEntries = new ArrayList<>();
+        StringBuilder breakdownSb = new StringBuilder();
+        for (int i = 0; i < sorted.size(); i++) {
+            Map.Entry<String, Long> entry = sorted.get(i);
+            breakdownSb.append("• ").append(entry.getKey())
+                    .append(": ").append(repository.formatCurrency(entry.getValue()));
+            if (i < sorted.size() - 1) breakdownSb.append("\n");
+            if (i < 5) {
+                chartEntries.add(new SpendlyBarChartView.BarEntry(
+                        entry.getKey(), entry.getValue(), R.color.spendly_sage_primary));
             }
         }
+        chartCategory.setData(chartEntries);
+        tvCategoryBreakdown.setText(breakdownSb.toString());
+
+        StringBuilder topSb = new StringBuilder("Top Categories: ");
+        for (int i = 0; i < Math.min(3, sorted.size()); i++) {
+            Map.Entry<String, Long> e = sorted.get(i);
+            topSb.append(e.getKey()).append(" (").append(repository.formatCurrency(e.getValue())).append(")");
+            if (i < Math.min(3, sorted.size()) - 1) topSb.append(", ");
+        }
+        tvHighestCategories.setText(topSb.toString());
     }
 
-    private void setupSavingsTrend(View view) {
+    private void setupSavingsTrend() {
         long totalTarget = repository.getTotalTargetAmount();
         long totalCurrent = repository.getTotalCurrentAmount();
 
-        TextView tvSavingsTrend = view.findViewById(R.id.tvSavingsTrend);
-        if (tvSavingsTrend != null) {
-            if (totalTarget == 0) {
-                tvSavingsTrend.setText("No savings goals configured");
-            } else {
-                double percentage = (double) totalCurrent / totalTarget * 100;
-                tvSavingsTrend.setText(
-                        String.format("Savings: ₹%.0f / ₹%.0f (%.0f%%)",
-                                totalCurrent / 100.0, totalTarget / 100.0, percentage));
-            }
+        TextView tvSavingsTrend = rootView.findViewById(R.id.tvSavingsTrend);
+        if (totalTarget == 0) {
+            tvSavingsTrend.setText("Savings Goals: None active");
+        } else {
+            double percentage = Math.min(100.0, (double) totalCurrent / totalTarget * 100.0);
+            tvSavingsTrend.setText(String.format(Locale.getDefault(),
+                    "Savings Goals: %s / %s (%.0f%%)",
+                    repository.formatCurrency(totalCurrent),
+                    repository.formatCurrency(totalTarget),
+                    percentage));
         }
     }
 
-    private void setupUpcomingBills(View view) {
-        unpaidBills = repository.getUnpaidBills();
-
-        TextView tvUpcomingBills = view.findViewById(R.id.tvUpcomingBills);
-        if (tvUpcomingBills != null) {
-            if (unpaidBills.isEmpty()) {
-                tvUpcomingBills.setText("No upcoming bills");
-            } else {
-                StringBuilder sb = new StringBuilder();
-                for (RecurringBill bill : unpaidBills) {
-                    sb.append(bill.getTitle())
-                      .append(" - ")
-                      .append(bill.getAmountFormatted())
-                      .append(" (")
-                      .append(bill.getFrequencyText())
-                      .append(")\n");
-                }
-                tvUpcomingBills.setText(sb.toString());
-            }
+    private void setupUpcomingBills() {
+        List<RecurringBill> unpaidBills = repository.getUnpaidBills();
+        TextView tvUpcomingBills = rootView.findViewById(R.id.tvUpcomingBills);
+        if (unpaidBills.isEmpty()) {
+            tvUpcomingBills.setText("Upcoming Bills: None unpaid");
+        } else {
+            long totalDue = 0;
+            for (RecurringBill b : unpaidBills) totalDue += b.getAmountPaise();
+            tvUpcomingBills.setText("Unpaid Bills: " + unpaidBills.size()
+                    + " (" + repository.formatCurrency(totalDue) + " total)");
         }
     }
 }

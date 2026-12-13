@@ -4,18 +4,18 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
-import androidx.lifecycle.Observer;
+import com.spendly.Budget;
 import com.spendly.R;
+import com.spendly.RecurringBill;
 import com.spendly.Repository;
-import com.spendly.SpendlyDatabase;
 import com.spendly.Transaction;
 import com.spendly.UserProfile;
-import com.spendly.Category;
-import com.spendly.Budget;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
@@ -25,114 +25,120 @@ import java.util.Locale;
 public class HomeFragment extends Fragment {
 
     private Repository repository;
+    private TextView tvGreeting;
+    private Button btnAlerts;
     private TextView tvTotalIncome;
     private TextView tvTotalExpenses;
     private TextView tvAvailableBalance;
+    private TextView tvDailyLimit;
+    private TextView tvMonthlySpending;
     private TextView tvRemainingBudget;
     private TextView tvTodaySpending;
     private TextView tvSavingsOverview;
     private TextView tvUpcomingBills;
+    private TextView tvRecentTransactions;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_home, container, false);
-
-        // Initialize repository
         repository = new Repository(requireContext());
 
-        // Initialize views
+        tvGreeting = view.findViewById(R.id.tvGreeting);
+        btnAlerts = view.findViewById(R.id.btnAlerts);
         tvTotalIncome = view.findViewById(R.id.tvTotalIncome);
         tvTotalExpenses = view.findViewById(R.id.tvTotalExpenses);
         tvAvailableBalance = view.findViewById(R.id.tvAvailableBalance);
+        tvDailyLimit = view.findViewById(R.id.tvDailyLimit);
+        tvMonthlySpending = view.findViewById(R.id.tvMonthlySpending);
         tvRemainingBudget = view.findViewById(R.id.tvRemainingBudget);
         tvTodaySpending = view.findViewById(R.id.tvTodaySpending);
         tvSavingsOverview = view.findViewById(R.id.tvSavingsOverview);
         tvUpcomingBills = view.findViewById(R.id.tvUpcomingBills);
+        tvRecentTransactions = view.findViewById(R.id.tvRecentTransactions);
 
-        // Set up observers for data changes
-        setupDataObservers();
+        btnAlerts.setOnClickListener(v ->
+                AlertsDialogHelper.showAlertsDialog(requireContext(), repository, this::updateAlertBadge));
 
-        // Load initial data
         loadData();
-
         return view;
     }
 
-    private void setupDataObservers() {
-        // Observe user profile changes
-        repository.getUserProfile().observe(getViewLifecycleOwner(), userProfile -> {
-            // User profile updated - refresh data
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (repository != null) {
             loadData();
-        });
-
-        // Observe transactions changes
-        repository.getAllTransactions().observe(getViewLifecycleOwner(), transactions -> {
-            loadData();
-        });
-
-        // Observe budget changes
-        repository.getOverallBudget().observe(getViewLifecycleOwner(), budget -> {
-            loadData();
-        });
-
-        // Observe savings goals
-        repository.getAllGoals().observe(getViewLifecycleOwner(), goals -> {
-            loadData();
-        });
+        }
     }
 
     private void loadData() {
-        // Get user profile
         UserProfile userProfile = repository.getUserProfile();
-        if (userProfile != null) {
-            long monthlyIncome = userProfile.getMonthlyIncomePaise();
-            tvTotalIncome.setText(formatCurrency(monthlyIncome));
-        }
+        String name = (userProfile != null && userProfile.getName() != null && !userProfile.getName().trim().isEmpty())
+                ? userProfile.getName() : "User";
+        tvGreeting.setText("Hello, " + name);
 
-        // Get total expenses
+        long totalIncome = repository.getTotalIncome();
         long totalExpenses = repository.getTotalExpenses();
-        tvTotalExpenses.setText(formatCurrency(totalExpenses));
+        long availableBalance = totalIncome - totalExpenses;
 
-        // Calculate available balance: income - expenses
-        long availableBalance = totalExpenses > 0 ? 0 : -totalExpenses; // Simplified
-        // Actually: balance = income - expenses
-        long monthlyIncome = repository.getTotalIncome();
-        availableBalance = monthlyIncome - totalExpenses;
-        tvAvailableBalance.setText(formatCurrency(availableBalance));
+        tvTotalIncome.setText(repository.formatCurrency(totalIncome));
+        tvTotalExpenses.setText(repository.formatCurrency(totalExpenses));
+        tvAvailableBalance.setText(repository.formatCurrency(availableBalance));
 
-        // Get overall budget and calculate remaining
+        long monthlySpending = repository.getCurrentMonthExpenses();
+        tvMonthlySpending.setText(repository.formatCurrency(monthlySpending));
+
+        long todaySpending = getTodaysSpending();
+        tvTodaySpending.setText(repository.formatCurrency(todaySpending));
+
         Budget overallBudget = repository.getOverallBudget();
-        if (overallBudget != null) {
+        if (overallBudget != null && overallBudget.getMonthlyLimitPaise() > 0) {
             long remaining = overallBudget.getRemainingPaise();
-            tvRemainingBudget.setText(formatCurrency(remaining) + " remaining");
+            if (remaining >= 0) {
+                tvRemainingBudget.setText(repository.formatCurrency(remaining) + " remaining of " +
+                        repository.formatCurrency(overallBudget.getMonthlyLimitPaise()));
+                tvRemainingBudget.setTextColor(ContextCompat.getColor(requireContext(),
+                        overallBudget.isNearThreshold() ? R.color.spendly_warning : R.color.spendly_income));
+            } else {
+                tvRemainingBudget.setText("Over budget by " + repository.formatCurrency(Math.abs(remaining)));
+                tvRemainingBudget.setTextColor(ContextCompat.getColor(requireContext(), R.color.spendly_expense));
+            }
+            long dailyLimit = repository.calculateDailySpendingLimit();
+            tvDailyLimit.setText("Daily safe spending limit: " + repository.formatCurrency(dailyLimit) + "/day");
         } else {
-            tvRemainingBudget.setText("₹0.00 remaining");
+            tvRemainingBudget.setText("No monthly budget set");
+            tvRemainingBudget.setTextColor(ContextCompat.getColor(requireContext(), R.color.spendly_text_secondary));
+            tvDailyLimit.setText("Set a monthly budget in Plan tab for daily safe limit");
         }
 
-        // Today's spending
-        long todaySpending = getTodaysSpending();
-        tvTodaySpending.setText(formatCurrency(todaySpending));
-
-        // Savings overview
         long totalSavingsCurrent = repository.getTotalCurrentAmount();
         long totalSavingsTarget = repository.getTotalTargetAmount();
         if (totalSavingsTarget > 0) {
-            double percentage = (double) totalSavingsCurrent / totalSavingsTarget * 100;
-            tvSavingsOverview.setText(String.format(Locale.getDefault(), "Savings: ₹%.0f (%.0f%%)", totalSavingsCurrent / 100.0, percentage));
+            double percentage = Math.min(100.0, (double) totalSavingsCurrent / totalSavingsTarget * 100.0);
+            tvSavingsOverview.setText(String.format(Locale.getDefault(),
+                    "%s / %s (%.0f%%)",
+                    repository.formatCurrency(totalSavingsCurrent),
+                    repository.formatCurrency(totalSavingsTarget),
+                    percentage));
         } else {
-            tvSavingsOverview.setText("No savings goals");
+            tvSavingsOverview.setText("No active savings goals");
         }
 
-        // Upcoming bills
-        String upcomingBills = getUpcomingBillsText();
-        tvUpcomingBills.setText(upcomingBills);
+        tvUpcomingBills.setText(getUpcomingBillsText());
+        tvRecentTransactions.setText(getRecentTransactionsText());
+        updateAlertBadge();
+    }
+
+    private void updateAlertBadge() {
+        repository.checkAndGenerateAlerts();
+        int unreadCount = repository.getUnreadNotifications().size();
+        btnAlerts.setText("Alerts (" + unreadCount + ")");
     }
 
     private long getTodaysSpending() {
-        java.util.Calendar calendar = java.util.Calendar.getInstance();
         long startOfDay = getStartOfDay();
-        long endOfDay = startOfDay + 24 * 60 * 60 * 1000 - 1;
+        long endOfDay = startOfDay + 24L * 60 * 60 * 1000 - 1;
 
         List<Transaction> todayTransactions = repository.getTransactionsInRange(startOfDay, endOfDay);
         long total = 0;
@@ -145,35 +151,48 @@ public class HomeFragment extends Fragment {
     }
 
     private long getStartOfDay() {
-        java.util.Calendar calendar = java.util.Calendar.getInstance();
-        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0);
-        calendar.set(java.util.Calendar.MINUTE, 0);
-        calendar.set(java.util.Calendar.SECOND, 0);
-        calendar.set(java.util.Calendar.MILLISECOND, 0);
+        Calendar calendar = Calendar.getInstance();
+        calendar.set(Calendar.HOUR_OF_DAY, 0);
+        calendar.set(Calendar.MINUTE, 0);
+        calendar.set(Calendar.SECOND, 0);
+        calendar.set(Calendar.MILLISECOND, 0);
         return calendar.getTimeInMillis();
     }
 
     private String getUpcomingBillsText() {
         List<RecurringBill> unpaidBills = repository.getUnpaidBills();
         if (unpaidBills.isEmpty()) {
-            return "No upcoming bills";
+            return "No upcoming unpaid bills";
         }
-
+        SimpleDateFormat sdf = new SimpleDateFormat("dd MMM", Locale.getDefault());
         StringBuilder sb = new StringBuilder();
-        for (RecurringBill bill : unpaidBills) {
-            sb.append(bill.getTitle())
-              .append(" - ")
-              .append(bill.getAmountFormatted())
-              .append("\n");
+        int count = Math.min(3, unpaidBills.size());
+        for (int i = 0; i < count; i++) {
+            RecurringBill bill = unpaidBills.get(i);
+            sb.append("• ").append(bill.getTitle())
+                    .append(" (").append(bill.getAmountFormatted()).append(")")
+                    .append(" — Due ").append(sdf.format(new Date(bill.getDueDate())));
+            if (i < count - 1) sb.append("\n");
         }
-        return sb.toString().trim();
+        return sb.toString();
     }
 
-    private String formatCurrency(long amountPaise) {
-        if (amountPaise % 100 == 0) {
-            return "₹" + (amountPaise / 100);
-        } else {
-            return "₹" + String.format(Locale.getDefault(), "%.2f", amountPaise / 100.0);
+    private String getRecentTransactionsText() {
+        List<Transaction> all = repository.getAllTransactions();
+        if (all.isEmpty()) {
+            return "No transactions yet. Tap Transactions to add one.";
         }
+        SimpleDateFormat sdf = new SimpleDateFormat("dd MMM", Locale.getDefault());
+        StringBuilder sb = new StringBuilder();
+        int count = Math.min(5, all.size());
+        for (int i = 0; i < count; i++) {
+            Transaction t = all.get(i);
+            sb.append(t.getTitle())
+                    .append("  •  ")
+                    .append(t.getAmountWithSignFormatted())
+                    .append("  (").append(sdf.format(new Date(t.getDate()))).append(")");
+            if (i < count - 1) sb.append("\n");
+        }
+        return sb.toString();
     }
 }

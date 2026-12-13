@@ -1,23 +1,30 @@
 package com.spendly;
 
-import android.content.ContentValues;
 import android.content.Context;
+import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
-import androidx.annotation.NonNull;
+import java.util.Map;
 
 public class Repository {
-    private TransactionDao transactionDao;
-    private CategoryDao categoryDao;
-    private BudgetDao budgetDao;
-    private SavingsGoalDao savingsGoalDao;
-    private SavingsContributionDao savingsContributionDao;
-    private RecurringBillDao recurringBillDao;
-    private UserProfileDao userProfileDao;
-    private NotificationHistoryDao notificationHistoryDao;
+    private final SpendlyDatabase db;
+    private final TransactionDao transactionDao;
+    private final CategoryDao categoryDao;
+    private final BudgetDao budgetDao;
+    private final SavingsGoalDao savingsGoalDao;
+    private final SavingsContributionDao savingsContributionDao;
+    private final RecurringBillDao recurringBillDao;
+    private final UserProfileDao userProfileDao;
+    private final NotificationHistoryDao notificationHistoryDao;
 
     public Repository(Context context) {
-        SpendlyDatabase db = SpendlyDatabase.getInstance(context);
+        this(SpendlyDatabase.getInstance(context));
+    }
+
+    public Repository(SpendlyDatabase db) {
+        this.db = db;
         this.transactionDao = db.transactionDao();
         this.categoryDao = db.categoryDao();
         this.budgetDao = db.budgetDao();
@@ -26,45 +33,106 @@ public class Repository {
         this.recurringBillDao = db.recurringBillDao();
         this.userProfileDao = db.userProfileDao();
         this.notificationHistoryDao = db.notificationHistoryDao();
+        ensureDefaults();
+    }
+
+    public SpendlyDatabase getDatabase() {
+        return db;
+    }
+
+    public String formatCurrency(long amountPaise) {
+        return CurrencyUtils.formatPaise(amountPaise);
+    }
+
+    private void ensureDefaults() {
+        if (userProfileDao.getUserProfile() == null) {
+            UserProfile profile = new UserProfile();
+            profile.setId(1);
+            profile.setName("User");
+            profile.setMonthlyIncomePaise(0);
+            profile.setThemePreference(0);
+            userProfileDao.insert(profile);
+        }
+        if (categoryDao.getAllCategories().isEmpty()) {
+            seedDefaultCategories();
+        }
+    }
+
+    private void seedDefaultCategories() {
+        categoryDao.insert(new Category("Salary", android.R.color.holo_green_dark, "income"));
+        categoryDao.insert(new Category("Freelance", android.R.color.holo_green_light, "income"));
+        categoryDao.insert(new Category("Investment", android.R.color.holo_blue_dark, "income"));
+        categoryDao.insert(new Category("Other Income", android.R.color.holo_blue_light, "income"));
+
+        categoryDao.insert(new Category("Food & Dining", android.R.color.holo_orange_dark, "expense"));
+        categoryDao.insert(new Category("Transport", android.R.color.holo_blue_light, "expense"));
+        categoryDao.insert(new Category("Shopping", android.R.color.holo_purple, "expense"));
+        categoryDao.insert(new Category("Bills & Utilities", android.R.color.holo_red_light, "expense"));
+        categoryDao.insert(new Category("Healthcare", android.R.color.holo_red_dark, "expense"));
+        categoryDao.insert(new Category("Entertainment", android.R.color.holo_orange_light, "expense"));
+        categoryDao.insert(new Category("Education", android.R.color.holo_blue_dark, "expense"));
+        categoryDao.insert(new Category("Others", android.R.color.darker_gray, "expense"));
     }
 
     // User Profile operations
     public UserProfile getUserProfile() {
-        return userProfileDao.getUserProfile();
+        UserProfile profile = userProfileDao.getUserProfile();
+        if (profile == null) {
+            profile = new UserProfile();
+            userProfileDao.insert(profile);
+        }
+        return profile;
     }
 
     public void saveUserProfile(UserProfile profile) {
+        if (profile == null) return;
+        profile.setId(1);
         userProfileDao.insert(profile);
-        // Also ensure there's always a profile with id=1
-        if (profile.getId() != 1) {
-            profile.setId(1);
-            userProfileDao.updateUserProfile(profile.getName(), profile.getMonthlyIncomePaise() / 100, profile.getThemePreference());
-        }
     }
 
     // Transaction operations
-    public void addTransaction(Transaction transaction) {
-        long now = new Date().getTime();
-        transaction.setDate(now);
-        transaction.setCreatedAt(new Date(transaction.getDate()));
-        transactionDao.insert(transaction);
-        // Update budget spending after adding transaction
-        updateBudgetAfterTransaction(transaction);
+    public long addTransaction(Transaction transaction) {
+        if (transaction == null) return -1;
+        long now = System.currentTimeMillis();
+        if (transaction.getDate() <= 0) {
+            transaction.setDate(now);
+        }
+        if (transaction.getCreatedAt() == null) {
+            transaction.setCreatedAt(new Date(transaction.getDate()));
+        }
+        transaction.setAmountPaise(Math.abs(transaction.getAmountPaise()));
+        long id = transactionDao.insert(transaction);
+        recalculateBudgetsForCurrentMonth();
+        checkAndGenerateAlerts();
+        return id;
     }
 
     public void editTransaction(Transaction original, Transaction updated) {
-        // Remove old transaction's impact on budget
-        updateBudgetAfterDeletion(original);
-        // Add new transaction
-        addTransaction(updated);
+        if (updated == null) return;
+        if (original != null && original.getId() > 0) {
+            updated.setId(original.getId());
+        }
+        if (updated.getDate() <= 0) {
+            updated.setDate(System.currentTimeMillis());
+        }
+        if (updated.getCreatedAt() == null) {
+            updated.setCreatedAt(new Date(updated.getDate()));
+        }
+        updated.setAmountPaise(Math.abs(updated.getAmountPaise()));
+        transactionDao.update(updated);
+        recalculateBudgetsForCurrentMonth();
+        checkAndGenerateAlerts();
     }
 
     public void deleteTransaction(int transactionId) {
-        Transaction t = transactionDao.getTransactionById(transactionId);
-        if (t != null) {
-            updateBudgetAfterDeletion(t);
-            transactionDao.deleteById(transactionId);
-        }
+        if (transactionId <= 0) return;
+        transactionDao.deleteById(transactionId);
+        recalculateBudgetsForCurrentMonth();
+    }
+
+    public void deleteAllTransactions() {
+        transactionDao.deleteAll();
+        recalculateBudgetsForCurrentMonth();
     }
 
     public List<Transaction> getAllTransactions() {
@@ -80,7 +148,25 @@ public class Repository {
     }
 
     public List<Transaction> searchTransactions(String keyword) {
-        return transactionDao.searchTransactions(keyword);
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return getAllTransactions();
+        }
+        return transactionDao.searchTransactions(keyword.trim());
+    }
+
+    public List<Transaction> getFilteredTransactions(String keyword, int typeFilter, int categoryIdFilter, long startDate, long endDate) {
+        List<Transaction> base = (keyword != null && !keyword.trim().isEmpty())
+                ? searchTransactions(keyword)
+                : getAllTransactions();
+        List<Transaction> result = new ArrayList<>();
+        for (Transaction t : base) {
+            if (typeFilter != -1 && t.getType() != typeFilter) continue;
+            if (categoryIdFilter > 0 && t.getCategoryId() != categoryIdFilter) continue;
+            if (startDate > 0 && t.getDate() < startDate) continue;
+            if (endDate > 0 && t.getDate() > endDate) continue;
+            result.add(t);
+        }
+        return result;
     }
 
     public long getTotalIncome() {
@@ -91,15 +177,23 @@ public class Repository {
         return transactionDao.getTotalAmountByType(Transaction.TYPE_EXPENSE);
     }
 
+    public long getCurrentMonthIncome() {
+        return transactionDao.getTotalAmountByTypeInRange(Transaction.TYPE_INCOME, getCurrentMonthStart(), getCurrentMonthEnd());
+    }
+
+    public long getCurrentMonthExpenses() {
+        return transactionDao.getTotalAmountByTypeInRange(Transaction.TYPE_EXPENSE, getCurrentMonthStart(), getCurrentMonthEnd());
+    }
+
     // Category operations
-    public void addCategory(Category category) {
-        categoryDao.insert(category);
+    public long addCategory(Category category) {
+        return categoryDao.insert(category);
     }
 
     public void deleteCategory(int categoryId) {
         categoryDao.deleteById(categoryId);
-        // Delete transactions with this category
         transactionDao.deleteByCategory(categoryId);
+        recalculateBudgetsForCurrentMonth();
     }
 
     public List<Category> getAllCategories() {
@@ -116,15 +210,62 @@ public class Repository {
 
     // Budget operations
     public void saveOverallBudget(Budget budget) {
-        budget.setCategoryId(0); // 0 means overall budget
-        budgetDao.insert(budget);
+        if (budget == null) return;
+        Budget existing = budgetDao.getOverallBudget();
+        long spent = getCurrentMonthExpenses();
+        if (existing != null) {
+            existing.setMonthlyLimitPaise(Math.max(0L, budget.getMonthlyLimitPaise()));
+            existing.setSpentPaise(spent);
+            existing.setMonthStart(getCurrentMonthStart());
+            existing.setMonthEnd(getCurrentMonthEnd());
+            budgetDao.insert(existing);
+        } else {
+            budget.setCategoryId(0);
+            budget.setSpentPaise(spent);
+            budget.setMonthStart(getCurrentMonthStart());
+            budget.setMonthEnd(getCurrentMonthEnd());
+            budgetDao.insert(budget);
+        }
+        checkAndGenerateAlerts();
+    }
+
+    public void saveCategoryBudget(int categoryId, long monthlyLimitPaise) {
+        if (categoryId <= 0) return;
+        Budget existing = budgetDao.getBudgetByCategory(categoryId);
+        long spent = transactionDao.getTotalAmountByCategoryInRange(
+                Transaction.TYPE_EXPENSE, categoryId, getCurrentMonthStart(), getCurrentMonthEnd());
+        if (existing != null) {
+            existing.setMonthlyLimitPaise(Math.max(0L, monthlyLimitPaise));
+            existing.setSpentPaise(spent);
+            existing.setMonthStart(getCurrentMonthStart());
+            existing.setMonthEnd(getCurrentMonthEnd());
+            budgetDao.insert(existing);
+        } else {
+            Budget budget = new Budget();
+            budget.setCategoryId(categoryId);
+            budget.setMonthlyLimitPaise(Math.max(0L, monthlyLimitPaise));
+            budget.setSpentPaise(spent);
+            budget.setMonthStart(getCurrentMonthStart());
+            budget.setMonthEnd(getCurrentMonthEnd());
+            budgetDao.insert(budget);
+        }
+        checkAndGenerateAlerts();
+    }
+
+    public void deleteBudget(int budgetId) {
+        budgetDao.deleteById(budgetId);
     }
 
     public Budget getOverallBudget() {
         return budgetDao.getOverallBudget();
     }
 
-    public void updateOverallBudget spentLimit(Budget budget) {
+    public Budget getBudgetByCategory(int categoryId) {
+        return budgetDao.getBudgetByCategory(categoryId);
+    }
+
+    public void updateOverallBudget(Budget budget) {
+        if (budget == null) return;
         budgetDao.updateBudget(budget.getId(), budget.getSpentPaise(), budget.getMonthlyLimitPaise());
     }
 
@@ -132,9 +273,42 @@ public class Repository {
         return budgetDao.getAllBudgets();
     }
 
+    public void recalculateBudgetsForCurrentMonth() {
+        long start = getCurrentMonthStart();
+        long end = getCurrentMonthEnd();
+        List<Budget> budgets = budgetDao.getAllBudgets();
+        for (Budget b : budgets) {
+            long spent;
+            if (b.getCategoryId() == 0) {
+                spent = transactionDao.getTotalAmountByTypeInRange(Transaction.TYPE_EXPENSE, start, end);
+            } else {
+                spent = transactionDao.getTotalAmountByCategoryInRange(Transaction.TYPE_EXPENSE, b.getCategoryId(), start, end);
+            }
+            budgetDao.updateBudget(b.getId(), spent, b.getMonthlyLimitPaise());
+        }
+    }
+
     // Savings Goal operations
-    public void saveSavingsGoal(SavingsGoal goal) {
-        savingsGoalDao.insert(goal);
+    public long saveSavingsGoal(SavingsGoal goal) {
+        if (goal == null) return -1;
+        return savingsGoalDao.insert(goal);
+    }
+
+    public void updateSavingsGoal(SavingsGoal goal) {
+        if (goal == null) return;
+        savingsGoalDao.updateGoal(
+                goal.getId(),
+                goal.getName(),
+                goal.getTargetAmountPaise(),
+                goal.getCurrentAmountPaise(),
+                goal.getDeadline(),
+                goal.isActive()
+        );
+    }
+
+    public void deleteSavingsGoal(int goalId) {
+        savingsContributionDao.deleteByGoalId(goalId);
+        savingsGoalDao.deleteById(goalId);
     }
 
     public List<SavingsGoal> getAllGoals() {
@@ -145,14 +319,29 @@ public class Repository {
         return savingsGoalDao.getGoalById(goalId);
     }
 
+    public long getTotalCurrentAmount() {
+        return savingsGoalDao.getTotalCurrentAmount();
+    }
+
+    public long getTotalTargetAmount() {
+        return savingsGoalDao.getTotalTargetAmount();
+    }
+
     public void addContribution(SavingsContribution contribution) {
+        if (contribution == null || contribution.getAmountPaise() <= 0) return;
         savingsContributionDao.insert(contribution);
-        // Update the goal's current amount
         SavingsGoal goal = savingsGoalDao.getGoalById(contribution.getGoalId());
         if (goal != null) {
             long current = goal.getCurrentAmountPaise() + contribution.getAmountPaise();
             goal.setCurrentAmountPaise(current);
             savingsGoalDao.updateGoal(goal.getId(), goal.getName(), goal.getTargetAmountPaise(), current, goal.getDeadline(), goal.isActive());
+            if (goal.isCompleted()) {
+                addNotificationIfNew(
+                        "Savings Goal Reached: " + goal.getName(),
+                        "Congratulations! You reached your target of " + formatCurrency(goal.getTargetAmountPaise()) + ".",
+                        NotificationHistory.TYPE_SAVINGS
+                );
+            }
         }
     }
 
@@ -161,8 +350,20 @@ public class Repository {
     }
 
     // Recurring Bill operations
-    public void addRecurringBill(RecurringBill bill) {
-        recurringBillDao.insert(bill);
+    public long addRecurringBill(RecurringBill bill) {
+        if (bill == null) return -1;
+        long id = recurringBillDao.insert(bill);
+        checkAndGenerateAlerts();
+        return id;
+    }
+
+    public void updateRecurringBill(RecurringBill bill) {
+        if (bill == null) return;
+        recurringBillDao.update(bill);
+    }
+
+    public void deleteRecurringBill(int billId) {
+        recurringBillDao.deleteById(billId);
     }
 
     public List<RecurringBill> getAllBills() {
@@ -181,6 +382,10 @@ public class Repository {
         recurringBillDao.markBillAsPaid(billId, true);
     }
 
+    public void setBillPaidStatus(int billId, boolean paid) {
+        recurringBillDao.markBillAsPaid(billId, paid);
+    }
+
     public List<RecurringBill> getBillsByFrequency(int frequency) {
         return recurringBillDao.getBillsByFrequency(frequency);
     }
@@ -190,8 +395,8 @@ public class Repository {
     }
 
     // Notification operations
-    public void addNotification(NotificationHistory notification) {
-        notificationHistoryDao.insert(notification);
+    public long addNotification(NotificationHistory notification) {
+        return notificationHistoryDao.insert(notification);
     }
 
     public List<NotificationHistory> getAllNotifications() {
@@ -206,28 +411,101 @@ public class Repository {
         notificationHistoryDao.markNotificationAsRead(id, true);
     }
 
+    public void clearAllNotifications() {
+        notificationHistoryDao.clearAllNotifications();
+    }
+
+    public void checkAndGenerateAlerts() {
+        Budget overall = getOverallBudget();
+        if (overall != null && overall.getMonthlyLimitPaise() > 0) {
+            if (overall.isOverBudget()) {
+                addNotificationIfNew(
+                        "Monthly Budget Exceeded",
+                        "You have spent " + formatCurrency(overall.getSpentPaise()) +
+                                " against your limit of " + formatCurrency(overall.getMonthlyLimitPaise()) + ".",
+                        NotificationHistory.TYPE_OVERSPENDING
+                );
+            } else if (overall.isNearThreshold()) {
+                addNotificationIfNew(
+                        "Budget Warning (80%+ Used)",
+                        String.format(java.util.Locale.US, "You have used %.1f%% of your monthly budget.", overall.getPercentageUsed()),
+                        NotificationHistory.TYPE_BUDGET
+                );
+            }
+        }
+
+        List<Budget> allBudgets = getAllBudgets();
+        for (Budget b : allBudgets) {
+            if (b.getCategoryId() <= 0 || b.getMonthlyLimitPaise() <= 0) continue;
+            Category cat = getCategory(b.getCategoryId());
+            String catName = cat != null ? cat.getName() : "Category";
+            if (b.isOverBudget()) {
+                addNotificationIfNew(
+                        catName + " Budget Exceeded",
+                        "Spent " + formatCurrency(b.getSpentPaise()) + " of " + formatCurrency(b.getMonthlyLimitPaise()) + ".",
+                        NotificationHistory.TYPE_OVERSPENDING
+                );
+            } else if (b.isNearThreshold()) {
+                addNotificationIfNew(
+                        catName + " Budget Warning",
+                        String.format(java.util.Locale.US, "%.1f%% of %s budget used.", b.getPercentageUsed(), catName),
+                        NotificationHistory.TYPE_BUDGET
+                );
+            }
+        }
+
+        long now = System.currentTimeMillis();
+        long threeDaysLater = now + 3L * 24 * 60 * 60 * 1000;
+        List<RecurringBill> unpaidBills = getUnpaidBills();
+        for (RecurringBill bill : unpaidBills) {
+            if (bill.getDueDate() <= threeDaysLater) {
+                String status = bill.getDueDate() < now ? "Overdue Bill: " : "Upcoming Bill: ";
+                addNotificationIfNew(
+                        status + bill.getTitle(),
+                        bill.getTitle() + " (" + bill.getAmountFormatted() + ") is due.",
+                        NotificationHistory.TYPE_BILL
+                );
+            }
+        }
+    }
+
+    private void addNotificationIfNew(String title, String message, int type) {
+        List<NotificationHistory> unread = notificationHistoryDao.getUnreadNotifications();
+        for (NotificationHistory n : unread) {
+            if (title.equals(n.getTitle())) {
+                return;
+            }
+        }
+        NotificationHistory notification = new NotificationHistory();
+        notification.setTitle(title);
+        notification.setMessage(message);
+        notification.setType(type);
+        notification.setTimestamp(System.currentTimeMillis());
+        notification.setRead(false);
+        notificationHistoryDao.insert(notification);
+    }
+
     // Smart financial calculations
 
     /**
      * Calculate daily safe spending limit:
-     * Remaining monthly budget / remaining days in month
+     * Remaining monthly budget / remaining days in month (inclusive of today).
      */
     public long calculateDailySpendingLimit() {
         Budget overallBudget = getOverallBudget();
+        if (overallBudget == null || overallBudget.getMonthlyLimitPaise() <= 0) {
+            return 0;
+        }
         long spent = overallBudget.getSpentPaise();
         long limit = overallBudget.getMonthlyLimitPaise();
         long remaining = limit - spent;
-
-        // Calculate remaining days in current month
-        java.util.Calendar calendar = java.util.Calendar.getInstance();
-        calendar.set(java.util.Calendar.DAY_OF_MONTH, calendar.getActualMaximum(java.util.Calendar.DAY_OF_MONTH));
-        long endOfMonth = calendar.getTimeInMillis();
-
-        calendar.setTimeInMillis(new Date().getTime());
-        long remainingDays = (endOfMonth - new Date().getTime()) / (1000 * 60 * 60 * 24) + 1;
-
-        if (remainingDays <= 0) return 0;
         if (remaining <= 0) return 0;
+
+        Calendar cal = Calendar.getInstance();
+        int totalDaysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
+        int today = cal.get(Calendar.DAY_OF_MONTH);
+        int remainingDays = totalDaysInMonth - today + 1;
+        if (remainingDays <= 0) return 0;
 
         return remaining / remainingDays;
     }
@@ -236,36 +514,31 @@ public class Repository {
      * Calculate monthly savings: Total income - total expenses
      */
     public long calculateMonthlySavings() {
-        long income = getTotalIncome();
-        long expenses = getTotalExpenses();
-        return income - expenses;
+        return getTotalIncome() - getTotalExpenses();
     }
 
     /**
-     * Get category spending analysis
+     * Get category spending analysis for a date range.
      */
-    public java.util.Map<String, Long> getCategorySpendingAnalysis(long startDate, long endDate) {
-        java.util.Map<String, Long> categorySpending = new java.util.HashMap<>();
+    public Map<String, Long> getCategorySpendingAnalysis(long startDate, long endDate) {
+        Map<String, Long> categorySpending = new HashMap<>();
         List<Transaction> transactions = getTransactionsInRange(startDate, endDate);
 
         for (Transaction t : transactions) {
             if (t.getType() == Transaction.TYPE_EXPENSE) {
                 Category cat = getCategory(t.getCategoryId());
-                if (cat != null) {
-                    String categoryName = cat.getName();
-                    long current = categorySpending.getOrDefault(categoryName, 0L);
-                    categorySpending.put(categoryName, current + Math.abs(t.getAmountPaise()));
-                }
+                String categoryName = cat != null ? cat.getName() : "Others";
+                long current = categorySpending.containsKey(categoryName) ? categorySpending.get(categoryName) : 0L;
+                categorySpending.put(categoryName, current + Math.abs(t.getAmountPaise()));
             }
         }
         return categorySpending;
     }
 
     /**
-     * Detect unusual spending increase compared to previous month
+     * Detect unusual spending increase (>= 50% higher than previous month).
      */
     public boolean detectUnusualSpendingIncrease(long startDate, long endDate) {
-        // Get current month spending
         long currentSpending = 0;
         List<Transaction> currentTransactions = getTransactionsInRange(startDate, endDate);
         for (Transaction t : currentTransactions) {
@@ -274,16 +547,11 @@ public class Repository {
             }
         }
 
-        // Get previous month spending
-        java.util.Calendar cal = java.util.Calendar.getInstance();
+        Calendar cal = Calendar.getInstance();
         cal.setTimeInMillis(startDate);
-        cal.add(java.util.Calendar.MONTH, -1);
+        cal.add(Calendar.MONTH, -1);
         long prevStart = cal.getTimeInMillis();
-        cal.setTimeInMillis(startDate);
-        cal.add(java.util.Calendar.MONTH, 0);
-        long prevEnd = cal.getTimeInMillis() - 1; // last day of previous month
-
-        // Handle edge case where startDate is beginning of month
+        long prevEnd = startDate - 1;
         if (prevEnd < prevStart) {
             prevEnd = prevStart;
         }
@@ -296,93 +564,65 @@ public class Repository {
             }
         }
 
-        // If previous month had no spending and current month has, it's unusual
         if (prevSpending == 0 && currentSpending > 0) {
             return true;
         }
-
-        // If both have spending, check for significant increase (50% or more)
-        if (prevSpending > 0 && currentSpending > prevSpending * 1.5) {
-            return true;
-        }
-
-        return false;
+        return prevSpending > 0 && currentSpending > prevSpending * 1.5;
     }
 
     /**
-     * End-of-month expense estimate based on transaction history
+     * End-of-month expense estimate based on current month's average daily spending.
      */
     public long estimateEndOfMonthExpense() {
         long currentMonthStart = getCurrentMonthStart();
-        long currentMonthEnd = getCurrentMonthEnd();
-
-        // Get spending from beginning of month to now
         long spendingSoFar = 0;
-        List<Transaction> thisMonthTransactions = getTransactionsInRange(currentMonthStart, new Date().getTime());
+        List<Transaction> thisMonthTransactions = getTransactionsInRange(currentMonthStart, System.currentTimeMillis());
         for (Transaction t : thisMonthTransactions) {
             if (t.getType() == Transaction.TYPE_EXPENSE) {
                 spendingSoFar += Math.abs(t.getAmountPaise());
             }
         }
 
-        // Average daily spending
-        long now = new Date().getTime();
-        java.util.Calendar cal = java.util.Calendar.getInstance();
-        cal.setTimeInMillis(now);
-        long daysInMonth = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH);
-        long daysPassed = cal.get(java.util.Calendar.DAY_OF_MONTH);
+        Calendar cal = Calendar.getInstance();
+        long daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
+        long daysPassed = cal.get(Calendar.DAY_OF_MONTH);
 
-        if (daysPassed == 0) return spendingSoFar;
+        if (daysPassed <= 0) return spendingSoFar;
 
         long avgDailySpending = spendingSoFar / daysPassed;
-        long remainingDays = daysInMonth - daysPassed;
+        long remainingDays = Math.max(0L, daysInMonth - daysPassed);
 
         return avgDailySpending * remainingDays + spendingSoFar;
     }
 
-    private long getCurrentMonthStart() {
-        java.util.Calendar cal = java.util.Calendar.getInstance();
-        cal.set(java.util.Calendar.DAY_OF_MONTH, 1);
-        cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
-        cal.set(java.util.Calendar.MINUTE, 0);
-        cal.set(java.util.Calendar.SECOND, 0);
-        cal.set(java.util.Calendar.MILLISECOND, 0);
+    public long getCurrentMonthStart() {
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.DAY_OF_MONTH, 1);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
         return cal.getTimeInMillis();
     }
 
-    private long getCurrentMonthEnd() {
-        java.util.Calendar cal = java.util.Calendar.getInstance();
-        cal.set(java.util.Calendar.DAY_OF_MONTH, cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH));
-        cal.set(java.util.Calendar.HOUR_OF_DAY, 23);
-        cal.set(java.util.Calendar.MINUTE, 59);
-        cal.set(java.util.Calendar.SECOND, 59);
-        cal.set(java.util.Calendar.MILLISECOND, 999);
+    public long getCurrentMonthEnd() {
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
+        cal.set(Calendar.HOUR_OF_DAY, 23);
+        cal.set(Calendar.MINUTE, 59);
+        cal.set(Calendar.SECOND, 59);
+        cal.set(Calendar.MILLISECOND, 999);
         return cal.getTimeInMillis();
     }
 
-    /**
-     * Update budget spending after adding a transaction
-     */
-    private void updateBudgetAfterTransaction(Transaction transaction) {
-        if (transaction.getType() == Transaction.TYPE_EXPENSE) {
-            Budget overallBudget = budgetDao.getOverallBudget();
-            if (overallBudget != null) {
-                long newSpent = overallBudget.getSpentPaise() + Math.abs(transaction.getAmountPaise());
-                budgetDao.updateBudget(overallBudget.getId(), newSpent, overallBudget.getMonthlyLimitPaise());
-            }
-        }
-    }
-
-    /**
-     * Update budget spending after deleting a transaction
-     */
-    private void updateBudgetAfterDeletion(Transaction transaction) {
-        if (transaction.getType() == Transaction.TYPE_EXPENSE) {
-            Budget overallBudget = budgetDao.getOverallBudget();
-            if (overallBudget != null) {
-                long newSpent = Math.max(0, overallBudget.getSpentPaise() - Math.abs(transaction.getAmountPaise()));
-                budgetDao.updateBudget(overallBudget.getId(), newSpent, overallBudget.getMonthlyLimitPaise());
-            }
-        }
+    public void resetAllData() {
+        transactionDao.deleteAll();
+        budgetDao.deleteAll();
+        savingsContributionDao.deleteAll();
+        savingsGoalDao.deleteAll();
+        recurringBillDao.deleteAll();
+        notificationHistoryDao.clearAllNotifications();
+        userProfileDao.deleteAll();
+        ensureDefaults();
     }
 }

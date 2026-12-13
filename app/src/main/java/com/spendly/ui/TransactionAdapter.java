@@ -5,17 +5,24 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import com.spendly.R;
 import com.spendly.Transaction;
-import java.text.DecimalFormat;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.TransactionViewHolder> {
 
     private List<Transaction> transactions;
-    private OnTransactionActionListener listener;
-    private Context context;
+    private Map<Integer, String> categoryNames = new HashMap<>();
+    private final OnTransactionActionListener listener;
+    private final Context context;
 
     public interface OnTransactionActionListener {
         void onEditTransaction(Transaction transaction);
@@ -25,6 +32,10 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
     public TransactionAdapter(OnTransactionActionListener listener, Context context) {
         this.listener = listener;
         this.context = context;
+    }
+
+    public void setCategoryNames(Map<Integer, String> categoryNames) {
+        this.categoryNames = categoryNames != null ? categoryNames : new HashMap<>();
     }
 
     public void updateTransactions(List<Transaction> transactions) {
@@ -41,8 +52,7 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
 
     @Override
     public void onBindViewHolder(@NonNull TransactionViewHolder holder, int position) {
-        Transaction transaction = transactions.get(position);
-        holder.bind(transaction);
+        holder.bind(transactions.get(position));
     }
 
     @Override
@@ -52,48 +62,50 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
 
     public class TransactionViewHolder extends RecyclerView.ViewHolder {
 
-        private TextView tvTitle;
-        private TextView tvAmount;
-        private TextView tvDate;
-        private TextView tvType;
+        private final TextView tvTitle;
+        private final TextView tvMeta;
+        private final TextView tvAmount;
+        private final TextView tvType;
+        private final TextView btnEditItem;
+        private final TextView btnDeleteItem;
 
         public TransactionViewHolder(@NonNull View itemView) {
             super(itemView);
             tvTitle = itemView.findViewById(R.id.tvTitle);
+            tvMeta = itemView.findViewById(R.id.tvMeta);
             tvAmount = itemView.findViewById(R.id.tvAmount);
-            tvDate = itemView.findViewById(R.id.tvDate);
             tvType = itemView.findViewById(R.id.tvType);
-
-            itemView.setOnClickListener(v -> {
-                int position = getAdapterPosition();
-                if (position != RecyclerView.NO_POSITION && listener != null) {
-                    listener.onEditTransaction(transactions.get(position));
-                }
-            });
+            btnEditItem = itemView.findViewById(R.id.btnEditItem);
+            btnDeleteItem = itemView.findViewById(R.id.btnDeleteItem);
         }
 
         public void bind(Transaction transaction) {
             tvTitle.setText(transaction.getTitle());
-            tvAmount.setText(transaction.getAmountFormatted());
-            
-            // Determine type text and color
-            String typeText = transaction.getType() == Transaction.TYPE_INCOME 
-                    ? "Income" : "Expense";
-            tvType.setText(typeText);
-            tvType.setTextColor(
-                transaction.getType() == Transaction.TYPE_INCOME 
-                    ? android.R.color.holo_green_light 
-                    : android.R.color.holo_red_light);
+            tvAmount.setText(transaction.getAmountWithSignFormatted());
 
-            // Format date
-            long date = transaction.getDate();
-            if (date > 0) {
-                java.util.Date d = new java.util.Date(date);
-                SimpleDateFormat sdf = new SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault());
-                tvDate.setText(sdf.format(d));
-            } else {
-                tvDate.setText("—");
+            boolean isIncome = transaction.getType() == Transaction.TYPE_INCOME;
+            int colorRes = isIncome ? R.color.spendly_income : R.color.spendly_expense;
+            tvAmount.setTextColor(ContextCompat.getColor(context, colorRes));
+            tvType.setText(isIncome ? "Income" : "Expense");
+
+            String catName = categoryNames.getOrDefault(transaction.getCategoryId(), "General");
+            String dateText = "—";
+            if (transaction.getDate() > 0) {
+                SimpleDateFormat sdf = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault());
+                dateText = sdf.format(new Date(transaction.getDate()));
             }
+            String meta = catName + " • " + transaction.getPaymentMethodLabel() + " • " + dateText;
+            if (transaction.getNotes() != null && !transaction.getNotes().trim().isEmpty()) {
+                meta += "\n" + transaction.getNotes().trim();
+            }
+            tvMeta.setText(meta);
+
+            btnEditItem.setOnClickListener(v -> {
+                if (listener != null) listener.onEditTransaction(transaction);
+            });
+            btnDeleteItem.setOnClickListener(v -> {
+                if (listener != null) listener.onDeleteTransaction(transaction);
+            });
         }
     }
 }

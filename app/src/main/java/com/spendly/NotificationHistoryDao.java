@@ -1,14 +1,15 @@
 package com.spendly;
 
-import java.util.List;
 import androidx.room.Dao;
 import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
+import java.util.List;
 
+@Dao
 public interface NotificationHistoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    void insert(NotificationHistory notificationHistory);
+    long insert(NotificationHistory notificationHistory);
 
     @Query("DELETE FROM notification_history WHERE id = :id")
     void deleteById(int id);

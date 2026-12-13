@@ -1,14 +1,23 @@
 package com.spendly;
 
+import androidx.room.Entity;
+import androidx.room.PrimaryKey;
 import java.util.Date;
 
+@Entity(tableName = "notification_history")
 public class NotificationHistory {
+    @PrimaryKey(autoGenerate = true)
     private int id;
     private String title;
     private String message;
     private int type; // 0 = budget, 1 = overspending, 2 = bill, 3 = savings
     private long timestamp;
     private boolean isRead;
+
+    public static final int TYPE_BUDGET = 0;
+    public static final int TYPE_OVERSPENDING = 1;
+    public static final int TYPE_BILL = 2;
+    public static final int TYPE_SAVINGS = 3;
 
     public NotificationHistory() {
         this.id = 0;
@@ -38,7 +47,7 @@ public class NotificationHistory {
     public void setRead(boolean read) { isRead = read; }
 
     public String getTimestampFormatted() {
-        return java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(timestamp));
+        return java.text.DateFormat.getDateTimeInstance().format(new Date(timestamp));
     }
 
     @Override
