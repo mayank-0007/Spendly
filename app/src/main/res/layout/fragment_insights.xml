@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="@android:color/background_light">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- Income vs Expense Summary -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:spacing="16dp"
+            android:paddingBottom="8dp">
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@android:color/white"
+                android:elevation="2dp"
+                android:padding="12dp">
+
+                <TextView
+                    android:id="@+id/tvTotalIncome"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="₹0.00"
+                    android:textSize="18sp"
+                    android:textColor="@android:color/primary_text_dark" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@android:color/white"
+                android:elevation="2dp"
+                android:padding="12dp">
+
+                <TextView
+                    android:id="@+id/tvTotalExpenses"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="₹0.00"
+                    android:textSize="18sp"
+                    android:textColor="@android:color/primary_text_dark" />
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvSavings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="₹0.00 Savings"
+            android:textSize="16sp"
+            android:textColor="@android:color/holo_green_dark" />
+
+        <!-- Monthly Comparison -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@android:color/white"
+            android:elevation="2dp"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/tvMonthlyComparison"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="No comparison data"
+                android:textSize="14sp"
+                android:textColor="@android:color/secondary_text_dark" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Category Breakdown -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Category-wise Breakdown"
+            android:textAppearance="?attr/textAppearanceHeadline6"
+            android:textColor="@android:color/primary_text_dark"
+            android:layout_marginTop="16dp" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@android:color/white"
+            android:elevation="2dp"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/tvCategoryBreakdown"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="No category data"
+                android:textSize="14sp"
+                android:textColor="@android:color/secondary_text_dark" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Weekly Trend -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@android:color/white"
+            android:elevation="2dp"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/tvWeeklyTrend"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="No weekly data"
+                android:textSize="14sp"
+                android:textColor="@android:color/secondary_text_dark" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Highest Expense Categories -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Highest Expense Categories"
+            android:textAppearance="?attr/textAppearanceHeadline6"
+            android:textColor="@android:color/primary_text_dark"
+            android:layout_marginTop="16dp" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@android:color/white"
+            android:elevation="2dp"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/tvHighestCategories"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="No category data"
+                android:textSize="14sp"
+                android:textColor="@android:color/secondary_text_dark" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Savings Trend -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@android:color/white"
+            android:elevation="2dp"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/tvSavingsTrend"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="No savings data"
+                android:textSize="14sp"
+                android:textColor="@android:color/secondary_text_dark" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Upcoming Bills -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Upcoming Bills"
+            android:textAppearance="?attr/textAppearanceHeadline6"
+            android:textColor="@android:color/primary_text_dark"
+            android:layout_marginTop="16dp" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@android:color/white"
+            android:elevation="2dp"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/tvUpcomingBills"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="No upcoming bills"
+                android:textSize="14sp"
+                android:textColor="@android:color/secondary_text_dark" />
+        </com.google.android.material.card.MaterialCardView>
+
+    </LinearLayout>
+</ScrollView>
